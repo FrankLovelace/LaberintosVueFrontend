@@ -1,73 +1,129 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+
+export interface LightboxItem {
+  src: string
+  alt: string
+  width?: number
+  height?: number
+}
 
 const props = defineProps<{
   isOpen: boolean
-  imageUrl: string | null
+  items: LightboxItem[]
+  currentIndex: number
 }>()
 
-const emit = defineEmits(['close'])
+const emit = defineEmits<{
+  close: []
+  'update:currentIndex': [index: number]
+}>()
 
-const zoomStyle = ref({})
-
-const resetZoom = () => {
-  zoomStyle.value = {
-    transformOrigin: 'center center',
-    transform: 'scale(1)',
-    cursor: 'zoom-in',
-  }
-}
-
-// Resetear si cambia la imagen o se cierra
-watch(() => props.imageUrl, resetZoom)
-watch(
-  () => props.isOpen,
-  (val) => {
-    if (!val) resetZoom()
-  },
-)
+const currentItem = computed(() => props.items[props.currentIndex] ?? null)
+const hasNavigation = computed(() => props.items.length > 1)
 
 const close = () => emit('close')
 
-const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && props.isOpen) close()
+const prev = () => {
+  if (!hasNavigation.value) return
+  const nextIdx = (props.currentIndex - 1 + props.items.length) % props.items.length
+  emit('update:currentIndex', nextIdx)
 }
 
+const next = () => {
+  if (!hasNavigation.value) return
+  const nextIdx = (props.currentIndex + 1) % props.items.length
+  emit('update:currentIndex', nextIdx)
+}
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (!props.isOpen) return
+  if (e.key === 'Escape') close()
+  else if (e.key === 'ArrowLeft') prev()
+  else if (e.key === 'ArrowRight') next()
+}
+
+watch(
+  () => props.isOpen,
+  (open) => {
+    document.body.style.overflow = open ? 'hidden' : ''
+  },
+)
+
 onMounted(() => window.addEventListener('keydown', handleKeydown))
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  document.body.style.overflow = ''
+})
 </script>
 
 <template>
   <Transition name="fade">
     <div
-      v-if="isOpen && imageUrl"
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-sm"
+      v-if="isOpen && currentItem"
+      class="fixed inset-0 z-50 bg-slate-950/95 flex flex-col"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Visor de galería de obra"
       @click.self="close"
     >
-      <!-- Botón Cerrar -->
-      <button
-        @click="close"
-        class="absolute top-4 right-4 p-3 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors z-50"
-        title="Cerrar (Esc)"
-      >
-        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18L18 6M6 6l12 12"
-          ></path>
-        </svg>
-      </button>
+      <!-- Barra superior del visor -->
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/10 text-white">
+        <span class="text-sm font-medium text-slate-300 tabular-nums">
+          Fotografía {{ currentIndex + 1 }} de {{ items.length }}
+        </span>
+        <button
+          type="button"
+          @click="close"
+          class="p-2 rounded text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+          title="Cerrar (Esc)"
+          aria-label="Cerrar visor"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        </button>
+      </div>
 
-      <!-- Contenedor de Imagen -->
-      <div class="relative w-full h-full p-4 flex items-center justify-center overflow-hidden">
+      <!-- Imagen principal -->
+      <div
+        class="relative flex-1 flex items-center justify-center p-4 sm:p-8 overflow-hidden"
+        @click.self="close"
+      >
+        <button
+          v-if="hasNavigation"
+          type="button"
+          @click.stop="prev"
+          class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-10 p-3 rounded bg-black/60 hover:bg-black/90 text-white border border-white/15 transition-colors"
+          aria-label="Fotografía anterior"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
         <img
-          :src="imageUrl"
-          class="max-w-full max-h-full object-contain shadow-2xl transition-transform duration-200 ease-out select-none"
-          :style="zoomStyle"
-          @click.stop=""
+          :src="currentItem.src"
+          :alt="currentItem.alt"
+          class="max-w-full max-h-[82vh] object-contain rounded-sm shadow-2xl select-none"
         />
+
+        <button
+          v-if="hasNavigation"
+          type="button"
+          @click.stop="next"
+          class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-10 p-3 rounded bg-black/60 hover:bg-black/90 text-white border border-white/15 transition-colors"
+          aria-label="Fotografía siguiente"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
       </div>
     </div>
   </Transition>
@@ -76,7 +132,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 <style scoped>
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.16s ease;
 }
 .fade-enter-from,
 .fade-leave-to {

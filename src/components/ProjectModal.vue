@@ -1,196 +1,216 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
-
-// Definimos la estructura del proyecto que recibimos
-interface Proyecto {
-  nombreProyecto: string
-  descripcion: string
-  todasLasImagenes: string[]
-  nombreCliente: string
-  clienteLogoUrl?: string
-}
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import type { ProjectItem } from '@/data/projects'
+import { buildWhatsAppUrl } from '@/data/company'
 
 const props = defineProps<{
   isOpen: boolean
-  project: Proyecto | null
-  initialImage?: string // <-- NUEVA PROP: La imagen que queremos ver primero
+  project: ProjectItem | null
+  initialIndex?: number
 }>()
 
-const emit = defineEmits(['close'])
+const emit = defineEmits<{
+  close: []
+}>()
 
-// Estado de la imagen seleccionada actualmente en el visor
-const currentImage = ref('')
+const activeIndex = ref(0)
 
-// --- ESTADO Y LÓGICA PARA EL ZOOM ---
-const zoomStyle = ref({})
-
-const handleMouseMove = (e: MouseEvent) => {
-  const img = e.target as HTMLImageElement
-  const { left, top, width, height } = img.getBoundingClientRect()
-  const x = ((e.clientX - left) / width) * 100
-  const y = ((e.clientY - top) / height) * 100
-
-  zoomStyle.value = {
-    transformOrigin: `${x}% ${y}%`,
-    transform: 'scale(2)',
-    cursor: 'zoom-out',
-  }
-}
-
-const resetZoom = () => {
-  zoomStyle.value = {
-    transformOrigin: 'center center',
-    transform: 'scale(1)',
-    cursor: 'zoom-in',
-  }
-}
-
-// --- LÓGICA DE APERTURA INTELIGENTE ---
-// Esta función decide qué imagen mostrar al abrir
-const initializeModal = () => {
-  if (props.project) {
-    // 1. Si nos pasaron una imagen inicial Y esa imagen existe en el proyecto, la usamos.
-    if (props.initialImage && props.project.todasLasImagenes.includes(props.initialImage)) {
-      currentImage.value = props.initialImage
-    }
-    // 2. Si no, usamos la primera por defecto (la portada).
-    else if (props.project.todasLasImagenes.length > 0) {
-      currentImage.value = props.project.todasLasImagenes[0]
-    }
-    resetZoom()
-  }
-}
-
-// Observamos 'isOpen'. Cuando se abre (true), inicializamos.
-watch(
-  () => props.isOpen,
-  (isOpen) => {
-    if (isOpen) initializeModal()
-  },
-)
-
-// También observamos si cambia el proyecto mientras está abierto (raro, pero posible)
-watch(
-  () => props.project,
-  () => {
-    if (props.isOpen) initializeModal()
-  },
-)
-
-watch(currentImage, () => {
-  resetZoom()
+const activeImage = computed(() => {
+  if (!props.project || props.project.images.length === 0) return null
+  return props.project.images[activeIndex.value] ?? props.project.images[0]
 })
 
-const close = () => {
-  emit('close')
+const whatsappQuoteUrl = computed(() => {
+  if (!props.project) return buildWhatsAppUrl()
+  return buildWhatsAppUrl(
+    `Hola Laberintos Praderas, me interesa cotizar un proyecto similar a "${props.project.title}" (${props.project.clientName}).`,
+  )
+})
+
+const syncState = () => {
+  if (!props.project) return
+  const idx = props.initialIndex ?? 0
+  activeIndex.value = idx >= 0 && idx < props.project.images.length ? idx : 0
+}
+
+watch(
+  () => props.isOpen,
+  (open) => {
+    if (open) {
+      syncState()
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+  },
+)
+
+watch(() => props.project, syncState)
+
+const close = () => emit('close')
+
+const prev = () => {
+  if (!props.project || props.project.images.length <= 1) return
+  activeIndex.value =
+    (activeIndex.value - 1 + props.project.images.length) % props.project.images.length
+}
+
+const next = () => {
+  if (!props.project || props.project.images.length <= 1) return
+  activeIndex.value = (activeIndex.value + 1) % props.project.images.length
 }
 
 const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && props.isOpen) close()
+  if (!props.isOpen) return
+  if (e.key === 'Escape') close()
+  else if (e.key === 'ArrowLeft') prev()
+  else if (e.key === 'ArrowRight') next()
 }
 
 onMounted(() => window.addEventListener('keydown', handleKeydown))
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  document.body.style.overflow = ''
+})
 </script>
 
 <template>
-  <Transition name="modal">
+  <Transition name="fade">
     <div
       v-if="isOpen && project"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="project.title"
+      @click.self="close"
     >
       <div
-        class="absolute inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
-        @click="close"
-      ></div>
-
-      <div
-        class="relative bg-white rounded-2xl shadow-2xl w-full max-w-6xl h-[85vh] flex overflow-hidden animate-scale-up"
+        class="relative bg-white rounded-md shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col lg:flex-row overflow-hidden border border-slate-200"
       >
+        <!-- Cerrar -->
         <button
+          type="button"
           @click="close"
-          class="absolute top-4 right-4 z-10 p-2 bg-white/80 hover:bg-white rounded-full text-gray-800 transition-colors shadow-sm"
+          class="absolute top-3 right-3 z-20 p-2 rounded bg-white/95 hover:bg-slate-100 text-slate-800 border border-slate-200 shadow-sm"
+          aria-label="Cerrar detalle de proyecto"
         >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-width="2"
               d="M6 18L18 6M6 6l12 12"
-            ></path>
+            />
           </svg>
         </button>
 
-        <!-- ÁREA DE IMÁGENES -->
-        <div class="flex-grow flex bg-gray-100 overflow-hidden">
-          <!-- Tira de miniaturas -->
-          <div
-            v-if="project.todasLasImagenes.length > 1"
-            class="w-24 flex-shrink-0 flex flex-col gap-3 p-3 overflow-y-auto bg-white border-r border-gray-200 scrollbar-hide z-20"
-          >
-            <button
-              v-for="(img, index) in project.todasLasImagenes"
-              :key="index"
-              @click="currentImage = img"
-              :class="[
-                'relative aspect-square rounded-lg overflow-hidden transition-all duration-300 flex-shrink-0',
-                currentImage === img
-                  ? 'ring-2 ring-blue-600 ring-offset-1 opacity-100'
-                  : 'opacity-60 hover:opacity-100',
-              ]"
-            >
-              <img :src="img" class="w-full h-full object-cover" />
-            </button>
+        <!-- Columna de fotografías -->
+        <div class="lg:flex-1 bg-slate-900 flex flex-col justify-between min-h-[260px] sm:min-h-[360px]">
+          <div class="relative flex-1 flex items-center justify-center p-4 bg-slate-900">
+            <img
+              v-if="activeImage"
+              :src="activeImage.src"
+              :alt="`${project.title} - ${project.clientName}`"
+              :width="activeImage.width"
+              :height="activeImage.height"
+              class="max-h-[48vh] lg:max-h-[72vh] w-auto object-contain rounded-sm"
+            />
+
+            <template v-if="project.images.length > 1">
+              <button
+                type="button"
+                @click="prev"
+                class="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded bg-black/60 hover:bg-black/80 text-white"
+                aria-label="Foto anterior"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                @click="next"
+                class="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded bg-black/60 hover:bg-black/80 text-white"
+                aria-label="Foto siguiente"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </template>
           </div>
 
-          <!-- Visor Principal -->
           <div
-            class="flex-grow flex items-center justify-center p-4 bg-gray-50 relative overflow-hidden"
+            v-if="project.images.length > 1"
+            class="flex items-center gap-2 p-3 bg-slate-950/90 border-t border-white/10 overflow-x-auto"
           >
-            <img
-              :src="currentImage"
-              class="max-w-full max-h-full object-contain shadow-lg rounded-md transition-transform duration-200 ease-out"
-              :style="zoomStyle"
-              @mousemove="handleMouseMove"
-              @mouseleave="resetZoom"
-            />
+            <button
+              v-for="(img, idx) in project.images"
+              :key="img.src"
+              type="button"
+              @click="activeIndex = idx"
+              :class="[
+                'h-14 w-20 flex-shrink-0 rounded-sm overflow-hidden border-2 transition-opacity',
+                idx === activeIndex
+                  ? 'border-accent-500 opacity-100'
+                  : 'border-transparent opacity-60 hover:opacity-100',
+              ]"
+            >
+              <img :src="img.src" :alt="`Miniatura ${idx + 1}`" class="w-full h-full object-cover" />
+            </button>
           </div>
         </div>
 
-        <!-- INFORMACIÓN -->
-        <div
-          class="w-96 flex-shrink-0 bg-white p-8 flex flex-col overflow-y-auto border-l border-gray-100 z-20"
-        >
-          <div class="mb-6">
-            <div class="flex items-center gap-3 mb-4" v-if="project.clienteLogoUrl">
-              <img :src="project.clienteLogoUrl" class="h-10 w-auto object-contain" />
-              <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">{{
-                project.nombreCliente
-              }}</span>
-            </div>
-            <h2 class="text-3xl font-bold text-gray-900 leading-tight">
-              {{ project.nombreProyecto }}
-            </h2>
-          </div>
-
-          <div class="prose prose-blue text-gray-600 leading-relaxed mb-8">
-            <p>{{ project.descripcion }}</p>
-          </div>
-
-          <div class="mt-auto pt-6 border-t border-gray-100">
-            <button
-              class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+        <!-- Ficha técnica del proyecto -->
+        <div class="w-full lg:w-[380px] flex-shrink-0 p-6 sm:p-8 flex flex-col overflow-y-auto bg-white">
+          <div class="flex items-center gap-3 pb-4 border-b border-slate-200">
+            <div
+              v-if="project.clientLogo"
+              class="h-12 w-12 rounded border border-slate-200 bg-white p-1 flex items-center justify-center flex-shrink-0"
             >
-              <span>Contactar sobre esto</span>
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M14 5l7 7m0 0l-7 7m7-7H3"
-                ></path>
-              </svg>
-            </button>
+              <img
+                :src="project.clientLogo"
+                :alt="`Logo ${project.clientName}`"
+                class="max-h-full max-w-full object-contain"
+              />
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-accent-600">
+                {{ project.category }}
+              </p>
+              <p class="text-sm font-semibold text-slate-700">{{ project.clientName }}</p>
+            </div>
+          </div>
+
+          <h2 class="text-2xl font-bold text-brand-900 mt-5 leading-tight">
+            {{ project.title }}
+          </h2>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-2">
+            {{ project.scope }}
+          </p>
+
+          <p class="text-sm text-slate-700 leading-relaxed mt-4">
+            {{ project.description }}
+          </p>
+
+          <div class="mt-6 pt-5 border-t border-slate-200 space-y-2.5 lg:mt-auto">
+            <a
+              :href="whatsappQuoteUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full inline-flex items-center justify-center gap-2 bg-accent-500 hover:bg-accent-600 text-white text-sm font-semibold px-4 py-3 rounded transition-colors"
+            >
+              <span>Cotizar un proyecto similar</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <RouterLink
+              :to="{ path: '/contacto', hash: '#cotizador', query: { proyecto: project.title } }"
+              @click="close"
+              class="w-full inline-flex items-center justify-center border border-slate-300 hover:border-brand-900 text-brand-900 text-sm font-semibold px-4 py-2.5 rounded transition-colors"
+            >
+              Abrir cotizador detallado
+            </RouterLink>
           </div>
         </div>
       </div>
@@ -199,32 +219,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </template>
 
 <style scoped>
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.3s ease;
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s ease;
 }
-.modal-enter-from,
-.modal-leave-to {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
-}
-.animate-scale-up {
-  animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes scaleUp {
-  from {
-    transform: scale(0.95);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 </style>

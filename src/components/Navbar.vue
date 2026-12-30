@@ -1,154 +1,191 @@
-<script lang="ts">
-export default {
-  name: 'MainNavbar',
-}
-</script>
-
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { COMPANY, buildWhatsAppUrl } from '@/data/company'
 
-// Esta es la variable que controla el menú móvil.
-const isMobileMenuOpen = ref<boolean>(false)
+defineOptions({
+  name: 'MainNavbar',
+})
+
+const route = useRoute()
+const isMobileMenuOpen = ref(false)
+
+const navLinks = [
+  { label: 'Inicio', to: '/' },
+  { label: 'Soluciones', to: '/servicios' },
+  { label: 'Proyectos', to: '/proyectos' },
+  { label: 'Clientes', to: '/clientes' },
+  { label: 'Nosotros', to: '/sobre-nosotros' },
+  { label: 'Contacto', to: '/contacto' },
+]
+
+const isActive = (path: string) => {
+  if (path === '/') return route.path === '/'
+  return route.path.startsWith(path)
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    isMobileMenuOpen.value = false
+  },
+)
 </script>
 
 <template>
-  <nav class="bg-white shadow-lg sticky top-0 z-50">
-    <div class="container mx-auto px-6">
-      <div class="flex justify-between items-center py-3">
-        <RouterLink to="/">
-          <img src="/images/logo.png" alt="Logo Laberintos Praderas" class="h-10 w-auto" />
-        </RouterLink>
+  <header class="sticky top-0 z-40">
+    <!-- Barra superior de utilidad B2B -->
+    <div class="bg-brand-950 text-slate-200 border-b border-white/10">
+      <div
+        class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-xs"
+      >
+        <p class="flex items-center gap-2 text-slate-300">
+          <span class="inline-block w-1.5 h-1.5 bg-accent-500 rounded-sm"></span>
+          <span>Sede en Nuevo León</span>
+          <span class="text-slate-500">|</span>
+          <span>Envíos e instalación en todo México</span>
+        </p>
 
-        <div>
-          <div class="hidden md:flex items-center gap-x-8">
-            <div class="flex items-center gap-x-6">
-              <RouterLink to="/servicios" class="text-gray-700 hover:text-primary font-medium"
-                >Servicios</RouterLink
-              >
+        <div class="hidden sm:flex items-center gap-5">
+          <a
+            :href="buildWhatsAppUrl('Hola, me interesa cotizar un proyecto con Laberintos Praderas.')"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:text-white transition-colors font-medium tabular-nums"
+          >
+            WhatsApp: {{ COMPANY.phoneDisplay }}
+          </a>
+          <span class="text-slate-600">|</span>
+          <a
+            :href="`mailto:${COMPANY.email}`"
+            class="hover:text-white transition-colors"
+          >
+            {{ COMPANY.email }}
+          </a>
+        </div>
+      </div>
+    </div>
 
-              <Menu as="div" class="relative">
-                <MenuButton
-                  class="flex items-center gap-x-1 text-gray-700 hover:text-primary font-medium"
-                >
-                  <span>Portafolio</span>
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </MenuButton>
+    <!-- Navegación principal -->
+    <nav class="bg-white border-b border-slate-200 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-20">
+          <RouterLink
+            to="/"
+            class="flex items-center gap-3 focus:outline-none"
+            aria-label="Ir al inicio de Laberintos Praderas"
+          >
+            <img
+              src="/media/brand/logo.webp"
+              alt="Laberintos Praderas"
+              class="h-14 w-auto object-contain"
+            />
+          </RouterLink>
 
-                <transition
-                  enter-active-class="transition duration-100 ease-out"
-                  enter-from-class="transform scale-95 opacity-0"
-                  enter-to-class="transform scale-100 opacity-100"
-                  leave-active-class="transition duration-75 ease-in"
-                  leave-from-class="transform scale-100 opacity-100"
-                  leave-to-class="transform scale-95 opacity-0"
-                >
-                  <MenuItems
-                    class="absolute left-1/2 -translate-x-1/2 mt-2 w-48 origin-top-right bg-white rounded-md shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-10"
-                  >
-                    <div class="py-1">
-                      <MenuItem v-slot="{ active }">
-                        <RouterLink
-                          to="/proyectos"
-                          :class="[
-                            active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
-                            'block px-4 py-2 text-sm',
-                          ]"
-                        >
-                          Proyectos
-                        </RouterLink>
-                      </MenuItem>
-                      <MenuItem v-slot="{ active }">
-                        <RouterLink
-                          to="/clientes"
-                          :class="[
-                            active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
-                            'block px-4 py-2 text-sm',
-                          ]"
-                        >
-                          Clientes
-                        </RouterLink>
-                      </MenuItem>
-                    </div>
-                  </MenuItems>
-                </transition>
-              </Menu>
-
-              <RouterLink to="/sobre-nosotros" class="text-gray-700 hover:text-primary font-medium"
-                >Sobre nosotros</RouterLink
-              >
-              <RouterLink to="/contacto" class="text-gray-700 hover:text-primary font-medium"
-                >Contacto</RouterLink
-              >
-            </div>
-            <a
-              href="https://app.laberintospraderas.com"
-              target="_blank"
-              class="bg-primary text-white px-4 py-2 rounded-md hover:bg-blue-800 transition-colors"
+          <!-- Links escritorio -->
+          <div class="hidden lg:flex items-center gap-7">
+            <RouterLink
+              v-for="link in navLinks"
+              :key="link.to"
+              :to="link.to"
+              :class="[
+                'text-sm font-semibold py-2 border-b-2 transition-colors',
+                isActive(link.to)
+                  ? 'border-accent-500 text-brand-900'
+                  : 'border-transparent text-slate-700 hover:text-brand-900 hover:border-slate-300',
+              ]"
             >
-              Admin Panel
-            </a>
+              {{ link.label }}
+            </RouterLink>
+
+            <RouterLink
+              to="/contacto#cotizador"
+              class="ml-2 inline-flex items-center justify-center bg-accent-500 hover:bg-accent-600 text-white text-sm font-semibold px-5 py-2.5 rounded transition-colors"
+            >
+              Solicitar Cotización
+            </RouterLink>
           </div>
 
-          <div class="md:hidden">
-            <button
-              @click="isMobileMenuOpen = !isMobileMenuOpen"
-              class="text-gray-700 focus:outline-none"
+          <!-- Acciones móvil -->
+          <div class="flex lg:hidden items-center gap-2">
+            <RouterLink
+              to="/contacto#cotizador"
+              class="bg-accent-500 hover:bg-accent-600 text-white text-xs font-semibold px-3.5 py-2 rounded transition-colors"
             >
-              <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              Cotizar
+            </RouterLink>
+            <button
+              type="button"
+              @click="isMobileMenuOpen = !isMobileMenuOpen"
+              class="p-2 rounded border border-slate-200 text-slate-700 hover:bg-slate-50"
+              :aria-expanded="isMobileMenuOpen"
+              aria-label="Abrir menú de navegación"
+            >
+              <svg
+                v-if="!isMobileMenuOpen"
+                class="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   stroke-width="2"
-                  d="M4 6h16M4 12h16m-7 6h7"
-                ></path>
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
+              </svg>
+              <svg
+                v-else
+                class="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>
         </div>
       </div>
 
-      <div v-if="isMobileMenuOpen" class="md:hidden pb-3">
-        <RouterLink
-          to="/servicios"
-          class="block py-2 px-4 text-sm text-gray-700 hover:bg-gray-100 rounded"
-          >Servicios</RouterLink
-        >
-        <RouterLink
-          to="/proyectos"
-          class="block py-2 px-4 text-sm text-gray-700 hover:bg-gray-100 rounded"
-          >Proyectos</RouterLink
-        >
-        <RouterLink
-          to="/clientes"
-          class="block py-2 px-4 text-sm text-gray-700 hover:bg-gray-100 rounded"
-          >Clientes</RouterLink
-        >
-        <RouterLink
-          to="/sobre-nosotros"
-          class="block py-2 px-4 text-sm text-gray-700 hover:bg-gray-100 rounded"
-          >Sobre nosotros</RouterLink
-        >
-        <RouterLink
-          to="/contacto"
-          class="block py-2 px-4 text-sm text-gray-700 hover:bg-gray-100 rounded"
-          >Contacto</RouterLink
-        >
-        <a
-          href="https://app.laberintospraderas.com"
-          target="_blank"
-          class="block py-2 px-4 text-sm text-gray-700 hover:bg-gray-100 rounded"
-          >Admin Panel</a
-        >
+      <!-- Menú desplegable móvil -->
+      <div v-if="isMobileMenuOpen" class="lg:hidden border-t border-slate-200 bg-white">
+        <div class="px-4 py-3 space-y-1">
+          <RouterLink
+            v-for="link in navLinks"
+            :key="link.to"
+            :to="link.to"
+            :class="[
+              'block px-3 py-2.5 rounded text-sm font-semibold',
+              isActive(link.to)
+                ? 'bg-brand-50 text-brand-900 border-l-4 border-accent-500'
+                : 'text-slate-700 hover:bg-slate-50',
+            ]"
+          >
+            {{ link.label }}
+          </RouterLink>
+
+          <div class="pt-3 mt-2 border-t border-slate-200 space-y-2 text-xs text-slate-600 px-3">
+            <a
+              :href="buildWhatsAppUrl('Hola, me interesa cotizar un proyecto con Laberintos Praderas.')"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="block font-semibold text-brand-900 tabular-nums"
+            >
+              WhatsApp: {{ COMPANY.phoneDisplay }}
+            </a>
+            <a :href="`mailto:${COMPANY.email}`" class="block">
+              {{ COMPANY.email }}
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
-  </nav>
+    </nav>
+  </header>
 </template>
